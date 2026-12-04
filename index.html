@@ -3406,6 +3406,8 @@ const PARASHA_CATALOG = [
   { id: "vayeilech",   name: "וַיֵּלֶךְ",          esp: "Vayelej",      book: "Deuteronomio"},
   { id: "haazinu",     name: "הַאֲזִינוּ",         esp: "Haazinu",      book: "Deuteronomio"},
   { id: "vzot_habracha",name:"וְזֹאת הַבְּרָכָה", esp: "Vzot Habracha",book: "Deuteronomio"},
+  // ── LECTURAS ESPECIALES ──────────────────────────────────────
+  { id: "rosh_jodesh",  name: "רֹאשׁ חֹדֶשׁ",        esp: "Rosh Jodesh",  book: "Lecturas especiales"},
 ];
 
 // ── PARASHA PROGRESS STORAGE ──────────────────────────────────────
@@ -3777,6 +3779,9 @@ function getKriyahAliyot(parashaId, readingType, bmDate, triennialYear){
   var kd = parashaState.kriyahData;
   if(!kd || !kd[parashaId]) return null;
   var pData = kd[parashaId];
+
+  // Lecturas especiales (Rosh Jodesh): mismas aliyot en cualquier tipo de lectura
+  if(pData.fx) return pData.fx.map(function(a){ return { aliyah: a[0], reading: a[1] }; });
 
   if(readingType === 'weekday'){
     if(!pData.w) return null;
@@ -8354,7 +8359,8 @@ async function showAliyahSelect(parashaId){
     }
     rtSelector.appendChild(btn);
   });
-  listEl.appendChild(rtSelector);
+  var _fixedReading = !!(parashaState.kriyahData && parashaState.kriyahData[parashaId] && parashaState.kriyahData[parashaId].fx);
+  if(!_fixedReading) listEl.appendChild(rtSelector);
 
   // ── SHABAT: qué lectura (fecha concreta). Reemplaza Auto / Año 1-2-3 ──
   var shOpts = getShabatOptions(parashaId);
@@ -8395,10 +8401,10 @@ async function showAliyahSelect(parashaId){
 
   // ── Info del tipo de lectura activo ──
   if(kriyahAliyot && kriyahAliyot.length > 0){
-    var rtInfo = READING_TYPE_LABELS[currentRT];
+    var rtInfo = _fixedReading ? { icon: '🌙', label: 'Rosh Jodesh', desc: 'Bamidbar 28:1–15' } : READING_TYPE_LABELS[currentRT];
     var infoEl = document.createElement('div');
     infoEl.style.cssText = 'background:rgba(124,58,237,0.06);border:1.5px solid rgba(124,58,237,0.15);border-radius:12px;padding:10px 14px;margin-bottom:12px;';
-    var yearLabel = currentRT === 'triennial' ? ' \u00b7 A\u00f1o ' + effectiveTriYear + ' del ciclo' : '';
+    var yearLabel = (currentRT === 'triennial' && !_fixedReading) ? ' \u00b7 A\u00f1o ' + effectiveTriYear + ' del ciclo' : '';
     infoEl.innerHTML = '<div style="font-size:11px;font-weight:700;color:#7c3aed;">' + rtInfo.icon + ' ' + rtInfo.label + yearLabel + '</div>' +
       '<div style="font-size:10px;color:var(--sand-500);margin-top:2px;">' + rtInfo.desc + ' \u00b7 ' + kriyahAliyot.length + ' secciones</div>';
     listEl.appendChild(infoEl);
@@ -13753,6 +13759,7 @@ function _obPopulateParashaSelect(){
     'Levítico':     [],
     'Números':      [],
     'Deuteronomio': [],
+    'Lecturas especiales': [],
   };
   PARASHA_CATALOG.forEach(p => {
     if(groups[p.book]) groups[p.book].push(p);
@@ -14515,6 +14522,19 @@ function getServiciosForDate(dateStr){
     servicios.push({ key, parashaId, label,
       parashaEsp: meta?.esp || parashaId,
       parashaHeb: meta?.name || '', isMain });
+  }
+  if(info.es_fiesta && /Rosh Chodesh/.test(info.fiesta || '')){
+    const _rjMes = { 'Nisan':'Nisán', 'Iyyar':'Iyar', 'Sivan':'Siván', 'Tamuz':'Tamuz', 'Av':'Av', 'Elul':'Elul',
+      'Cheshvan':'Jeshván', 'Kislev':'Kislev', 'Tevet':'Tevet', "Sh'vat":'Shvat',
+      'Adar':'Adar', 'Adar I':'Adar I', 'Adar II':'Adar II' };
+    const _m = (info.fiesta.match(/Rosh Chodesh ([A-Za-z' ]+?)(?:\s*\(|$)/) || [])[1];
+    const _januca = /Chanukah/.test(info.fiesta);
+    const _rjLabel = 'Rosh Jodesh' + (_m ? ' ' + (_rjMes[_m] || _m) : (_januca ? ' Tevet' : ''));
+    servicios.push({ key:'rosh_jodesh', parashaId:'rosh_jodesh',
+      label: 'Shajarit',
+      parashaEsp: _rjLabel + (_januca ? ' (Janucá)' : '') + ' · Bamidbar 28:1–15',
+      parashaHeb: 'רֹאשׁ חֹדֶשׁ', isMain:true });
+    return servicios;
   }
   if(info.es_fiesta){
     servicios.push({ key:'shajarit_fiesta', parashaId:null,
