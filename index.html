@@ -348,7 +348,9 @@ main {
   box-shadow: 0 2px 0 var(--sand-300);
 }
 .btn-option:active { transform: translateY(1px); box-shadow: none; }
-.btn-option:hover  { border-color: var(--navy-600); }
+@media (hover: hover) and (pointer: fine) {
+  .btn-option:hover { border-color: var(--navy-600); }
+}
 
 .btn-correct {
   background: #E8F5EE !important;
