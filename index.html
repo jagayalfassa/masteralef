@@ -169,6 +169,19 @@ transition: width .2s ease, background .2s ease;
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Hebrew:wght@400;600;700;900&family=Fraunces:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
+    /* ── TORÁ STaM (modo sin nikudot en lectura de parashá) ── */
+    @font-face {
+      font-family: 'Stam Ashkenaz CLM';
+      src: url('./fonts/StamAshkenazCLM.woff2') format('woff2');
+      font-display: swap;
+    }
+    #read-verses.torah-stam span[data-word] {
+      font-family: 'Stam Ashkenaz CLM', 'Noto Serif Hebrew', serif;
+      font-weight: 400;
+      font-size: 1.6rem;
+      line-height: 1.6;
+    }
+
     /* ── DESIGN TOKENS ─────────────────────────────────────── */
     :root {
       /* Warm desert palette */
@@ -8728,6 +8741,7 @@ function renderParashaRead(parashaId, aliyah){
 
   // Toggle "Sin nikudot" — modo Torá real (consonantes solamente)
   let _noNikudOn = false;
+  { const _rvStam = document.getElementById('read-verses'); if(_rvStam) _rvStam.classList.remove('torah-stam'); }
   const noNikudBtn = document.getElementById('read-no-nikud-btn');
   if(noNikudBtn){
     noNikudBtn.addEventListener('click', () => {
@@ -8741,6 +8755,7 @@ function renderParashaRead(parashaId, aliyah){
       // Apply/remove nikudot on all Hebrew word spans in the verse area
       const verseArea = document.getElementById('read-verses');
       if(!verseArea) return;
+      verseArea.classList.toggle('torah-stam', _noNikudOn);
       verseArea.querySelectorAll('span[data-word]').forEach(function(span){
         var original = span.dataset.word;
         if(!original) return;
