@@ -181,6 +181,30 @@ transition: width .2s ease, background .2s ease;
       font-size: 1.6rem;
       line-height: 1.6;
     }
+    /* ── TORÁ con nikud y te'amim: Taamey Frank CLM (TORAH_TEXT_FIX) ──
+       Fuente incrustada: cada marca queda sobre su letra en cualquier dispositivo
+       (con Noto/Times, tseré+meteg parecía kamatz y munaj+merjá se pisaban). */
+    @font-face {
+      font-family: 'Taamey Frank CLM';
+      src: url('./fonts/TaameyFrankCLM-Medium.woff2') format('woff2');
+      font-weight: 100 600;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Taamey Frank CLM';
+      src: url('./fonts/TaameyFrankCLM-Bold.woff2') format('woff2');
+      font-weight: 700 900;
+      font-display: swap;
+    }
+    #read-verses.torah-tf:not(.torah-stam) span[data-word] {
+      font-family: 'Taamey Frank CLM', 'Noto Serif Hebrew', serif;
+      font-size: 1.55rem;
+      line-height: 2;
+    }
+    #karaoke-current-word.torah-tf {
+      font-family: 'Taamey Frank CLM', 'Noto Serif Hebrew', serif !important;
+      font-size: 1.9rem !important;
+    }
 
     /* ── DESIGN TOKENS ─────────────────────────────────────── */
     :root {
@@ -1764,6 +1788,9 @@ to   { transform: translateY(0);    opacity: 1; }
           font-size:11px;font-weight:700;" title="Fraseo: ver las frases del versículo, como en el Jumash">
           <span>♪</span>
         </button>
+        <button id="read-doble-btn" style="display:none;background:var(--sand-200);color:var(--navy-700);
+          border:1.5px solid var(--sand-300);border-radius:10px;padding:8px 10px;
+          font-size:11px;font-weight:700;" title="Aséret haDibrot: ta'am elión (lectura pública) o tajtón">Elión</button>
         <button id="read-practice-btn" style="background:var(--gold-500);color:white;border:none;border-radius:10px;padding:8px 14px;font-size:12px;font-weight:700;box-shadow:0 2px 0 var(--gold-600);">Practicar →</button>
       </div>
     </div>
@@ -3974,7 +4001,8 @@ function getVerseByRef(ref) {
 // Architecture: getVerseByRef stays SYNC — Sefaria pre-populates cache async.
 // Flow: startParashaSession → fetchAndCacheParasha (bg) → re-render
 
-var _TORAH_LS_KEY   = 'AM_TORAH_V1';
+var _TORAH_LS_KEY   = 'AM_TORAH_V2'; // V2: notas de MAM, ketiv y psik bien limpiados
+try { localStorage.removeItem('AM_TORAH_V1'); } catch(e) {}
 
 // Restore verse cache from localStorage (call once at app init)
 function _loadVerseCache() {
@@ -4029,7 +4057,7 @@ async function _sefariaFetchChapter(book, chapter) {
       var ref = book + ' ' + chapter + ':' + (i + 1);
       var raw = Array.isArray(text) ? text.join(' ') : String(text || '').trim();
       // Strip HTML tags and entities from Sefaria response
-      var clean = raw
+      var clean = _amCleanSefariaHtml(raw)
         .replace(/<[^>]*>/g, '')      // remove HTML tags
         .replace(/&nbsp;/g, ' ')
         .replace(/&thinsp;/g, '')
@@ -4810,6 +4838,48 @@ function cleanTorahText(text){
   }).join('');
 }
 
+// ── Texto de Torá bien mostrado (TORAH_TEXT_FIX) ──────────────────────
+// Capa de presentación: no cambia los datos ni la cantidad de palabras.
+//  · psik (׀) separado con espacio fino, como en el Jumash (no queda pegado ni se pierde)
+//  · modo Séfer sin ׃ ni ׀ y con maqaf como espacio
+//  · Aséret haDibrot y Bereshit 35:22 con un solo sistema de te'amim
+//    (elión por defecto = lectura pública; tajtón opcional). Textos de MAM-simple
+//    (cant-bet = elión, cant-alef = tajtón), los mismos que usa el minián.
+//  · notas de MAM (footnotes) y ketiv fuera del texto que llega de Sefaria
+const TORAH_TEXT_FIX = true;
+function _psikVis(s){
+  if(typeof TORAH_TEXT_FIX === 'undefined' || !TORAH_TEXT_FIX) return s;
+  return String(s || '').replace(/[\s\u2009]*\u05C0[\s\u2009]*/g, '\u2009\u05C0 ').trim();
+}
+function torahShow(w){ return _psikVis(cleanTorahText(w)); }
+function torahSeferShow(w){
+  const t = stripNikudot(cleanTorahText(w));
+  if(!TORAH_TEXT_FIX) return t;
+  return t.replace(/\u05BE/g, ' ').replace(/[\u05C0\u05C3]/g, '').replace(/\s+/g, ' ').trim();
+}
+const TORAH_DOBLE = {"yitro":{"20:2":[["אָֽנֹכִ֖י","יְהֹוָ֣ה","אֱלֹהֶ֑יךָ","אֲשֶׁ֧ר","הוֹצֵאתִ֛יךָ","מֵאֶ֥רֶץ","מִצְרַ֖יִם","מִבֵּ֥ית","עֲבָדִֽים׃"],["אָֽנֹכִי֙","יְהֹוָ֣ה","אֱלֹהֶ֔יךָ","אֲשֶׁ֧ר","הוֹצֵאתִ֛יךָ","מֵאֶ֥רֶץ","מִצְרַ֖יִם","מִבֵּ֣ית","עֲבָדִ֑ים"]],"20:3":[["לֹ֣א","יִהְיֶֽה־לְךָ֩","אֱלֹהִ֨ים","אֲחֵרִ֜ים","עַל־פָּנַ֗י"],["לֹֽא־יִהְיֶ֥ה","לְךָ֛","אֱלֹהִ֥ים","אֲחֵרִ֖ים","עַל־פָּנָֽי׃"]],"20:4":[["לֹ֣א","תַעֲשֶֽׂה־לְךָ֣","פֶ֣סֶל","וְכׇל־תְּמוּנָ֡ה","אֲשֶׁ֣ר","בַּשָּׁמַ֣יִם","מִמַּ֡עַל","וַֽאֲשֶׁר֩","בָּאָ֨רֶץ","מִתַּ֜חַת","וַאֲשֶׁ֥ר","בַּמַּ֣יִם","מִתַּ֣חַת","לָאָ֗רֶץ"],["לֹֽא־תַעֲשֶׂ֨ה","לְךָ֥","פֶ֙סֶל֙","וְכׇל־תְּמוּנָ֔ה","אֲשֶׁ֤ר","בַּשָּׁמַ֙יִם֙","מִמַּ֔עַל","וַֽאֲשֶׁ֥ר","בָּאָ֖רֶץ","מִתָּ֑חַת","וַאֲשֶׁ֥ר","בַּמַּ֖יִם","מִתַּ֥חַת","לָאָֽרֶץ׃"]],"20:5":[["לֹֽא־תִשְׁתַּחֲוֶ֣ה","לָהֶם֮","וְלֹ֣א","תׇעׇבְדֵם֒","כִּ֣י","אָֽנֹכִ֞י","יְהֹוָ֤ה","אֱלֹהֶ֙יךָ֙","אֵ֣ל","קַנָּ֔א","פֹּ֠קֵ֠ד","עֲוֺ֨ן","אָבֹ֧ת","עַל־בָּנִ֛ים","עַל־שִׁלֵּשִׁ֥ים","וְעַל־רִבֵּעִ֖ים","לְשֹׂנְאָ֑י"],["לֹֽא־תִשְׁתַּחֲוֶ֥ה","לָהֶ֖ם","וְלֹ֣א","תׇעׇבְדֵ֑ם","כִּ֣י","אָֽנֹכִ֞י","יְהֹוָ֤ה","אֱלֹהֶ֙יךָ֙","אֵ֣ל","קַנָּ֔א","פֹּ֠קֵ֠ד","עֲוֺ֨ן","אָבֹ֧ת","עַל־בָּנִ֛ים","עַל־שִׁלֵּשִׁ֥ים","וְעַל־רִבֵּעִ֖ים","לְשֹׂנְאָֽי׃"]],"20:6":[["וְעֹ֤שֶׂה","חֶ֙סֶד֙","לַאֲלָפִ֔ים","לְאֹהֲבַ֖י","וּלְשֹׁמְרֵ֥י","מִצְוֺתָֽי׃"],["וְעֹ֥שֶׂה","חֶ֖סֶד","לַאֲלָפִ֑ים","לְאֹהֲבַ֖י","וּלְשֹׁמְרֵ֥י","מִצְוֺתָֽי׃"]],"20:8":[["זָכוֹר֩","אֶת־י֨וֹם","הַשַּׁבָּ֜ת","לְקַדְּשׁ֗וֹ"],["זָכ֛וֹר","אֶת־י֥וֹם","הַשַּׁבָּ֖ת","לְקַדְּשֽׁוֹ׃"]],"20:9":[["שֵׁ֣שֶׁת","יָמִ֣ים","תַּֽעֲבֹד֮","וְעָשִׂ֣יתָ","כׇל־מְלַאכְתֶּ֒ךָ֒"],["שֵׁ֤שֶׁת","יָמִים֙","תַּֽעֲבֹ֔ד","וְעָשִׂ֖יתָ","כׇּל־מְלַאכְתֶּֽךָ׃"]],"20:10":[["וְי֨וֹם","הַשְּׁבִיעִ֜י","שַׁבָּ֣ת","לַיהֹוָ֣ה","אֱלֹהֶ֗יךָ","לֹ֣א","תַעֲשֶׂ֣ה","כׇל־מְלָאכָ֡ה","אַתָּ֣ה","וּבִנְךָֽ־וּ֠בִתֶּ֠ךָ","עַבְדְּךָ֨","וַאֲמָֽתְךָ֜","וּבְהֶמְתֶּ֗ךָ","וְגֵרְךָ֙","אֲשֶׁ֣ר","בִּשְׁעָרֶ֔יךָ"],["וְיוֹם֙","הַשְּׁבִיעִ֔י","שַׁבָּ֖ת","לַיהֹוָ֣ה","אֱלֹהֶ֑יךָ","לֹֽא־תַעֲשֶׂ֨ה","כׇל־מְלָאכָ֜ה","אַתָּ֣ה","וּבִנְךָ֣","וּבִתֶּ֗ךָ","עַבְדְּךָ֤","וַאֲמָֽתְךָ֙","וּבְהֶמְתֶּ֔ךָ","וְגֵרְךָ֖","אֲשֶׁ֥ר","בִּשְׁעָרֶֽיךָ׃"]],"20:13":[["לֹ֖א","תִּרְצָֽח׃","לֹ֖א","תִּנְאָֽף׃","לֹ֖א","תִּגְנֹֽב׃","לֹֽא־תַעֲנֶ֥ה","בְרֵעֲךָ֖","עֵ֥ד","שָֽׁקֶר׃"],["לֹ֥א","תִרְצָ֖ח","לֹ֣א","תִנְאָ֑ף","לֹ֣א","תִגְנֹ֔ב","לֹֽא־תַעֲנֶ֥ה","בְרֵעֲךָ֖","עֵ֥ד","שָֽׁקֶר׃"]]},"vaetchanan":{"5:6":[["אָֽנֹכִ֖י","יְהֹוָ֣ה","אֱלֹהֶ֑יךָ","אֲשֶׁ֧ר","הוֹצֵאתִ֛יךָ","מֵאֶ֥רֶץ","מִצְרַ֖יִם","מִבֵּ֥ית","עֲבָדִֽים׃"],["אָֽנֹכִי֙","יְהֹוָ֣ה","אֱלֹהֶ֔יךָ","אֲשֶׁ֧ר","הוֹצֵאתִ֛יךָ","מֵאֶ֥רֶץ","מִצְרַ֖יִם","מִבֵּ֣ית","עֲבָדִ֑ים"]],"5:7":[["לֹ֣א","יִהְיֶֽה־לְךָ֩","אֱלֹהִ֨ים","אֲחֵרִ֜ים","עַל־פָּנַ֗י"],["לֹא־יִהְיֶ֥ה","לְךָ֛","אֱלֹהִ֥ים","אֲחֵרִ֖ים","עַל־פָּנָֽי׃"]],"5:8":[["לֹ֣א","תַעֲשֶֽׂה־לְךָ֣","פֶ֣סֶל","כׇּל־תְּמוּנָ֡ה","אֲשֶׁ֣ר","בַּשָּׁמַ֣יִם","מִמַּ֡עַל","וַאֲשֶׁר֩","בָּאָ֨רֶץ","מִתַּ֜חַת","וַאֲשֶׁ֥ר","בַּמַּ֣יִם","מִתַּ֣חַת","לָאָ֗רֶץ"],["לֹֽא־תַעֲשֶׂ֨ה","לְךָ֥","פֶ֙סֶל֙","כׇּל־תְּמוּנָ֔ה","אֲשֶׁ֤ר","בַּשָּׁמַ֙יִם֙","מִמַּ֔עַל","וַאֲשֶׁ֥ר","בָּאָ֖רֶץ","מִתָּ֑חַת","וַאֲשֶׁ֥ר","בַּמַּ֖יִם","מִתַּ֥חַת","לָאָֽרֶץ׃"]],"5:9":[["לֹא־תִשְׁתַּחֲוֶ֣ה","לָהֶם֮","וְלֹ֣א","תׇעׇבְדֵם֒","כִּ֣י","אָנֹכִ֞י","יְהֹוָ֤ה","אֱלֹהֶ֙יךָ֙","אֵ֣ל","קַנָּ֔א","פֹּ֠קֵ֠ד","עֲוֺ֨ן","אָב֧וֹת","עַל־בָּנִ֛ים","וְעַל־שִׁלֵּשִׁ֥ים","וְעַל־רִבֵּעִ֖ים","לְשֹׂנְאָ֑י"],["לֹא־תִשְׁתַּחֲוֶ֥ה","לָהֶ֖ם","וְלֹ֣א","תׇעׇבְדֵ֑ם","כִּ֣י","אָנֹכִ֞י","יְהֹוָ֤ה","אֱלֹהֶ֙יךָ֙","אֵ֣ל","קַנָּ֔א","פֹּ֠קֵ֠ד","עֲוֺ֨ן","אָב֧וֹת","עַל־בָּנִ֛ים","וְעַל־שִׁלֵּשִׁ֥ים","וְעַל־רִבֵּעִ֖ים","לְשֹׂנְאָֽי׃"]],"5:10":[["וְעֹ֤שֶׂה","חֶ֙סֶד֙","לַֽאֲלָפִ֔ים","לְאֹהֲבַ֖י","וּלְשֹׁמְרֵ֥י","מִצְוֺתָֽי׃"],["וְעֹ֥שֶׂה","חֶ֖סֶד","לַֽאֲלָפִ֑ים","לְאֹהֲבַ֖י","וּלְשֹׁמְרֵ֥י","מִצְוֺתָֽי׃"]],"5:12":[["שָׁמ֣וֹר","אֶת־יוֹם֩","הַשַּׁבָּ֨ת","לְקַדְּשׁ֜וֹ","כַּאֲשֶׁ֥ר","צִוְּךָ֣","יְהֹוָ֣ה","אֱלֹהֶ֗יךָ"],["שָׁמ֛וֹר","אֶת־י֥וֹם","הַשַּׁבָּ֖ת","לְקַדְּשׁ֑וֹ","כַּאֲשֶׁ֥ר","צִוְּךָ֖","יְהֹוָ֥ה","אֱלֹהֶֽיךָ׃"]],"5:13":[["שֵׁ֣שֶׁת","יָמִ֣ים","תַּֽעֲבֹד֮","וְעָשִׂ֣יתָ","כׇל־מְלַאכְתֶּ֒ךָ֒"],["שֵׁ֤שֶׁת","יָמִים֙","תַּֽעֲבֹ֔ד","וְעָשִׂ֖יתָ","כׇּל־מְלַאכְתֶּֽךָ׃"]],"5:14":[["וְי֨וֹם","הַשְּׁבִיעִ֜י","שַׁבָּ֣ת","לַיהֹוָ֣ה","אֱלֹהֶ֗יךָ","לֹ֣א","תַעֲשֶׂ֣ה","כׇל־מְלָאכָ֡ה","אַתָּ֣ה","וּבִנְךָֽ־וּבִתֶּ֣ךָ","וְעַבְדְּךָֽ־וַ֠אֲמָתֶ֠ךָ","וְשׁוֹרְךָ֨","וַחֲמֹֽרְךָ֜","וְכׇל־בְּהֶמְתֶּ֗ךָ","וְגֵֽרְךָ֙","אֲשֶׁ֣ר","בִּשְׁעָרֶ֔יךָ","לְמַ֗עַן","יָנ֛וּחַ","עַבְדְּךָ֥","וַאֲמָתְךָ֖","כָּמ֑וֹךָ"],["וְיוֹם֙","הַשְּׁבִיעִ֔י","שַׁבָּ֖ת","לַיהֹוָ֣ה","אֱלֹהֶ֑יךָ","לֹ֣א","תַעֲשֶׂ֣ה","כׇל־מְלָאכָ֡ה","אַתָּ֣ה","וּבִנְךָֽ־וּבִתֶּ֣ךָ","וְעַבְדְּךָֽ־וַ֠אֲמָתֶ֠ךָ","וְשׁוֹרְךָ֨","וַחֲמֹֽרְךָ֜","וְכׇל־בְּהֶמְתֶּ֗ךָ","וְגֵֽרְךָ֙","אֲשֶׁ֣ר","בִּשְׁעָרֶ֔יךָ","לְמַ֗עַן","יָנ֛וּחַ","עַבְדְּךָ֥","וַאֲמָתְךָ֖","כָּמֽוֹךָ׃"]],"5:15":[["וְזָכַרְתָּ֞","כִּי־עֶ֥בֶד","הָיִ֣יתָ","בְּאֶ֣רֶץ","מִצְרַ֗יִם","וַיֹּצִאֲךָ֩","יְהֹוָ֨ה","אֱלֹהֶ֤יךָ","מִשָּׁם֙","בְּיָ֤ד","חֲזָקָה֙","וּבִזְרֹ֣עַ","נְטוּיָ֔ה","עַל־כֵּ֗ן","צִוְּךָ֙","יְהֹוָ֣ה","אֱלֹהֶ֔יךָ","לַעֲשׂ֖וֹת","אֶת־י֥וֹם","הַשַּׁבָּֽת׃"],["וְזָכַרְתָּ֗","כִּ֣י","עֶ֤בֶד","הָיִ֙יתָ֙","בְּאֶ֣רֶץ","מִצְרַ֔יִם","וַיֹּצִ֨אֲךָ֜","יְהֹוָ֤ה","אֱלֹהֶ֙יךָ֙","מִשָּׁ֔ם","בְּיָ֥ד","חֲזָקָ֖ה","וּבִזְרֹ֣עַ","נְטוּיָ֑ה","עַל־כֵּ֗ן","צִוְּךָ֙","יְהֹוָ֣ה","אֱלֹהֶ֔יךָ","לַעֲשׂ֖וֹת","אֶת־י֥וֹם","הַשַּׁבָּֽת׃"]],"5:17":[["לֹ֖א","תִּרְצָֽח׃","וְלֹ֖א","תִּנְאָֽף׃","וְלֹ֖א","תִּגְנֹֽב׃","וְלֹֽא־תַעֲנֶ֥ה","בְרֵֽעֲךָ֖","עֵ֥ד","שָֽׁוְא׃"],["לֹ֥א","תִרְצָ֖ח","וְלֹ֣א","תִנְאָ֑ף","וְלֹ֣א","תִגְנֹ֔ב","וְלֹֽא־תַעֲנֶ֥ה","בְרֵֽעֲךָ֖","עֵ֥ד","שָֽׁוְא׃"]]},"vayishlach":{"35:22":[["וַיְהִ֗י","בִּשְׁכֹּ֤ן","יִשְׂרָאֵל֙","בָּאָ֣רֶץ","הַהִ֔וא","וַיֵּ֣לֶךְ","רְאוּבֵ֗ן","וַיִּשְׁכַּב֙","אֶת־בִּלְהָה֙","פִּילֶ֣גֶשׁ","אָבִ֔יו","וַיִּשְׁמַ֖ע","יִשְׂרָאֵ֑ל","וַיִּֽהְי֥וּ","בְנֵֽי־יַעֲקֹ֖ב","שְׁנֵ֥ים","עָשָֽׂר׃"],["וַיְהִ֗י","בִּשְׁכֹּ֤ן","יִשְׂרָאֵל֙","בָּאָ֣רֶץ","הַהִ֔וא","וַיֵּ֣לֶךְ","רְאוּבֵ֔ן","וַיִּשְׁכַּ֕ב","אֶת־בִּלְהָ֖ה","פִּילֶ֣גֶשׁ","אָבִ֑יו","וַיִּשְׁמַ֖ע","יִשְׂרָאֵֽל׃","וַיִּֽהְי֥וּ","בְנֵֽי־יַעֲקֹ֖ב","שְׁנֵ֥ים","עָשָֽׂר׃"]]}};
+function _dobleModo(){
+  try{ return localStorage.getItem('heb_doble') === 't' ? 't' : 'e'; }catch(e){ return 'e'; }
+}
+function torahDobleWords(parashaId, ref){
+  if(!TORAH_TEXT_FIX) return null;
+  const D = TORAH_DOBLE[parashaId];
+  const m = ref && String(ref).match(/(\d+:\d+)\s*$/);
+  if(!D || !m || !D[m[1]]) return null;
+  return D[m[1]][_dobleModo() === 't' ? 1 : 0].slice();
+}
+function _amCleanSefariaHtml(raw){
+  let s = String(raw || '');
+  if(typeof TORAH_TEXT_FIX === 'undefined' || !TORAH_TEXT_FIX) return s;
+  return s
+    .replace(/<sup[^>]*>[\s\S]*?<\/sup>/g, '')                       // marcador de nota
+    .replace(/<i class="footnote">[\s\S]*?<\/i>/g, '')               // nota de MAM
+    .replace(/<span class="mam-kq-k">[\s\S]*?<\/span>/g, '')         // ketiv (se lee el keré)
+    .replace(/<span class="mam-kq-q">\[([\s\S]*?)\]<\/span>/g, '$1')  // keré sin corchetes
+    .replace(/(?:\s|&thinsp;|&nbsp;)*<(small|b)>\u05C0<\/\1>(?:&thinsp;|&nbsp;)*/g, '\u05C0 ') // psik pegado a su palabra
+    .replace(/<span class="mam-spi-[^"]*">\{[פסנ]\}<\/span>/g, ' ');
+}
+
 // ── Modo Fraseo — ta'amei ha-mikrá como ayuda visual ─────────────────
 // Segmenta versículos en unidades de lectura según disyuntivos y las
 // pinta con bandas tenues. Capa 100% de presentación: no toca datos,
@@ -4866,7 +4936,7 @@ function applyFraseoToVerseArea(on){
         for(let i = u.from; i <= u.to; i++) unitOf[i] = { ui: ui, u: u };
       });
       spans.forEach(function(s, i){
-        s.textContent = s.dataset.word || s.textContent; // mostrar teamim reales
+        s.textContent = s.dataset.word ? _psikVis(s.dataset.word) : s.textContent; // mostrar teamim reales
         s.style.background = 'transparent';              // la banda vive en el wrapper
         const w = s.parentElement;
         const info = unitOf[i];
@@ -4881,7 +4951,7 @@ function applyFraseoToVerseArea(on){
     } else {
       spans.forEach(function(s){
         const original = s.dataset.word || '';
-        s.textContent = typeof cleanTorahText === 'function' ? cleanTorahText(original) : original;
+        s.textContent = typeof torahShow === 'function' ? torahShow(original) : original;
         // Restaurar fondo por estado de aprendizaje (colores del render original)
         s.style.background = s.dataset.mastered === 'true' ? 'rgba(74,155,111,0.08)'
                            : s.dataset.practiced === 'true' ? 'rgba(196,150,60,0.08)'
@@ -8544,6 +8614,12 @@ function renderParashaRead(parashaId, aliyah){
 
   versesEl.innerHTML = '';
   let _rlVerseCounter = 0; // Read+Listen: índice 1-based del versículo dentro de la aliyá
+  let _hasDoble = false;   // la aliyá tiene versículos con doble te'amim (TORAH_TEXT_FIX)
+  if (TORAH_TEXT_FIX) {
+    versesEl.classList.add('torah-tf');
+    const _kcw = document.getElementById('karaoke-current-word');
+    if (_kcw) _kcw.classList.add('torah-tf');
+  }
 
   const krAliyot = buildAliyotFromKriyah(parashaId);
   const aliyotToRender = aliyah
@@ -8630,6 +8706,13 @@ function renderParashaRead(parashaId, aliyah){
       });
     }
 
+    if (TORAH_TEXT_FIX) {
+      versesToRender.forEach(function(vd) {
+        var dw = torahDobleWords(parashaId, vd.ref);
+        if (dw) { vd.words = dw; _hasDoble = true; }
+      });
+    }
+
     versesToRender.forEach(function(verseData) {
       var ref   = verseData.ref;
       var words = verseData.words;
@@ -8659,7 +8742,7 @@ function renderParashaRead(parashaId, aliyah){
         const ws = pData[word] || { mastered: false, correct: 0 };
         const span = document.createElement('span');
         const cleanWord = cleanTorahText(word);
-        span.textContent          = cleanWord;
+        span.textContent          = TORAH_TEXT_FIX ? torahShow(word) : cleanWord;
         span.dataset.word         = word;  // guardamos el original para lookups
         span.dataset.mastered     = ws.mastered ? 'true' : 'false';
         span.dataset.practiced    = ws.correct > 0 ? 'true' : 'false';
@@ -8711,6 +8794,22 @@ function renderParashaRead(parashaId, aliyah){
       versesEl.appendChild(verseCard);
     });
   });
+
+  // Doble te'amim (Aséret haDibrot, Bereshit 35:22): elión ↔ tajtón
+  const dobleBtn = document.getElementById('read-doble-btn');
+  if (dobleBtn) {
+    dobleBtn.style.display = (TORAH_TEXT_FIX && _hasDoble) ? '' : 'none';
+    dobleBtn.textContent   = _dobleModo() === 't' ? 'Tajtón' : 'Elión';
+    dobleBtn.onclick = () => {
+      const nuevo = _dobleModo() === 't' ? 'e' : 't';
+      try { localStorage.setItem('heb_doble', nuevo); } catch(e) {}
+      stopKaraoke();
+      renderParashaRead(parashaId, aliyah);
+      showToast(nuevo === 't'
+        ? "Ta'am tajtón — un versículo por renglón, para estudiar"
+        : "Ta'am elión — como se lee en público", 'cyan');
+    };
+  }
 
   const pracBtn = document.getElementById('read-practice-btn');
   pracBtn.textContent = '⭐ Practicar';
@@ -8768,7 +8867,7 @@ function renderParashaRead(parashaId, aliyah){
         if(_noNikudOn){
           // Store original with nikudot, show stripped
           if(!span.dataset.withNikud) span.dataset.withNikud = span.textContent;
-          span.textContent = stripNikudot(typeof cleanTorahText === 'function' ? cleanTorahText(original) : original);
+          span.textContent = typeof torahSeferShow === 'function' ? torahSeferShow(original) : stripNikudot(cleanTorahText(original));
         } else {
           // Restore original with nikudot
           if(span.dataset.withNikud){
