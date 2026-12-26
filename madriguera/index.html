@@ -24,7 +24,7 @@ input,select,textarea{width:100%;min-height:46px;padding:8px 12px;border:2px sol
 .btn{min-height:46px;padding:6px 18px;border-radius:14px;background:var(--acorn);color:#32190f;font-weight:700}.btn.alt{background:var(--card);color:var(--ink)}.btn.red{background:#b93426;color:#fff}.btn{flex-shrink:0}.btn:disabled{opacity:.45;cursor:default}
 .ic{width:46px;height:46px;border-radius:14px;background:var(--card);display:grid;place-items:center;flex:none}.ic svg,nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
 .card{background:var(--card);border-radius:20px;padding:16px}.stack{display:grid;gap:14px}.bar{height:14px;border-radius:9px;background:#0003;overflow:hidden}.bar i{display:block;height:100%;border-radius:9px;background:var(--acorn);transition:width .4s}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*:not(#care *),*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -145,6 +145,9 @@ async function pull(){if(busy||document.hidden)return;busy=true;const s0=seq;try
 let dicho='';const aviso=t=>{if(t==dicho)return;dicho=t;const n=document.getElementById('note');if(n){n.textContent=t;n.hidden=!t}};
 const save=async(c,id,d,rep)=>{const r=await rpc('mad_guardar',{c,i:id,d,reemplaza:!!rep});w[c+'/'+id]=++seq;put(c,id,r);cache();emit(c)};
 const db={doc:p=>{const[c,id]=p.split('/');return{set:v=>save(c,id,v),update:v=>save(c,id,v),delete:()=>save(c,id,null)}},collection:c=>({onSnapshot(f){L.push({c,f});if(ok||Object.keys(D[c]).length)setTimeout(()=>f(snap(c)))}})};
+/* Si hay una versión nueva publicada, recarga sola cuando nadie está usando un formulario. */
+const V='718783f1f2';let vt=0;const nueva=async()=>{if(document.hidden||Date.now()-vt<6e4)return;vt=Date.now();try{const h=await(await fetch(location.pathname,{cache:'no-store'})).text(),v=(h.match(/const V='([0-9a-f]{10})'/)||[])[1];if(!v||v==V||sessionStorage.getItem('mad-v')==v)return;const ir=()=>{if(document.querySelector('dialog[open]')||/INPUT|SELECT/.test(document.activeElement?.tagName)||!document.getElementById('rush')?.hidden||!document.getElementById('v-wiz')?.hidden)return setTimeout(ir,5000);sessionStorage.setItem('mad-v',v);location.reload()};ir()}catch{}};
+document.addEventListener('visibilitychange',nueva);setInterval(nueva,3e5);setTimeout(nueva,3000);
 const tm=setInterval(pull,4000);document.addEventListener('visibilitychange',pull);addEventListener('online',pull);addEventListener('DOMContentLoaded',pull);
 window.claude={use:async n=>n=='db'?db:null};
 })();
