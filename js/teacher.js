@@ -21,6 +21,10 @@ let _tdClassData = null; // clase activa
 let _tdAllClasses = [];  // todas las clases del docente (multi-clase)
 let _tdTab       = 'students';
 
+// Tarjeta de licencia (planes y prueba gratis). Apagada: startCheckout() todavía
+// no existe y sus botones no hacían nada. Pasar a true cuando los pagos funcionen.
+const LICENSE_CARD_MODE = false;
+
 // ── Abrir el panel del docente ────────────────────────────────
 function openTeacherPanel(){
   if(_authProfile?.role !== 'teacher'){
@@ -1322,6 +1326,7 @@ async function tdRenderClassSettings(){
 
     <!-- ── Licencia institucional ───────────────────────── -->
     ${(function(){
+      if(!LICENSE_CARD_MODE) return '';
       const tier = (typeof getInstitutionTier === 'function') ? getInstitutionTier() : 'free';
       const trialDays = (typeof getDaysLeftInTrial === 'function') ? getDaysLeftInTrial() : null;
       const isFree = tier === 'free';
